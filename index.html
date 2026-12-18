@@ -3,20 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FORGE — Coach personnel</title>
+<title>MemeWars — Pack opening</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MemeWars">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <div id="app">
   <aside class="sidebar">
-    <div class="sidebar-logo"><span class="logo-emoji">🔥</span> FORGE</div>
+    <div class="sidebar-logo"><span class="logo-emoji">🃏</span> MemeWars</div>
     <nav id="sidebar-nav"></nav>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <h1 id="page-title">Tableau de bord</h1>
+      <h1 id="page-title">Accueil</h1>
     </header>
     <div id="view"></div>
   </main>
@@ -27,14 +35,8 @@
 <div id="modal-root"></div>
 <div id="toast"></div>
 
-<!-- Chart.js via CDN (nécessite une connexion internet pour les graphiques) -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
-
-<!-- Scripts de l'application (ordre important, scripts classiques sans modules
-     pour rester compatible avec une ouverture directe du fichier index.html) -->
-<script src="js/database.js"></script>
-<script src="js/storage.js"></script>
 <script src="js/data.js"></script>
+<script src="js/storage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

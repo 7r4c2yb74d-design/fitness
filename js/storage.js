@@ -1,31 +1,65 @@
 /* ============================================================
-   storage.js — localStorage pour les préférences légères
-   uniquement (page active, thème, chrono en cours...).
-   Toutes les données de suivi vivent dans IndexedDB (database.js).
+   storage.js — État du jeu MemeWars, persisté en localStorage.
+   Volume de données faible (collection, pièces, horodatages) :
+   pas besoin d'IndexedDB ici, localStorage suffit largement.
    ============================================================ */
 
-const PREFS_KEY = 'bedis-fitness-prefs';
+const STATE_KEY = 'memewars-state';
 
-const DEFAULT_PREFS = {
-  activePage: 'dashboard',
-  theme: 'dark',
-  timerState: null, // { exerciseOrSession, startedAt, elapsedBeforePause, running }
-  lastVisit: null
-};
+function defaultState() {
+  return {
+    coins: 0,
+    collection: {},        // { cardId: nombrePossede }
+    pendingPacks: 1,        // commence avec 1 pack gratuit à ouvrir
+    lastTick: Date.now(),    // dernier moment où le stock de packs a été recalculé
+    totalPacksOpened: 0,
+    openLog: []              // historique des dernières ouvertures (plafonné)
+  };
+}
 
-function getPrefs() {
+function getState() {
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS };
+    const raw = localStorage.getItem(STATE_KEY);
+    if (!raw) { const s = defaultState(); setState(s); return s; }
+    return { ...defaultState(), ...JSON.parse(raw) };
   } catch (e) {
-    return { ...DEFAULT_PREFS };
+    const s = defaultState();
+    setState(s);
+    return s;
   }
 }
 
-function setPrefs(updates) {
-  const next = { ...getPrefs(), ...updates };
-  localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+function setState(state) {
+  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  return state;
+}
+
+function updateState(updates) {
+  const next = { ...getState(), ...updates };
+  setState(next);
   return next;
 }
 
-window.Storage = { getPrefs, setPrefs };
+// Recalcule le stock de packs gratuits en fonction du temps écoulé
+// depuis la dernière vérification (1 pack gagné par heure pleine,
+// plafonné à PACK_CONFIG.maxStock).
+function settlePendingPacks() {
+  const state = getState();
+  const cfg = APP_DATA.PACK_CONFIG;
+  const elapsed = Date.now() - state.lastTick;
+  const earned = Math.floor(elapsed / cfg.cooldownMs);
+  if (earned <= 0) return state;
+  const pendingPacks = Math.min(cfg.maxStock, state.pendingPacks + earned);
+  const lastTick = pendingPacks >= cfg.maxStock ? Date.now() : state.lastTick + earned * cfg.cooldownMs;
+  return updateState({ pendingPacks, lastTick });
+}
+
+function msUntilNextPack() {
+  const state = getState();
+  const cfg = APP_DATA.PACK_CONFIG;
+  if (state.pendingPacks >= cfg.maxStock) return null; // stock plein
+  const elapsed = Date.now() - state.lastTick;
+  return Math.max(0, cfg.cooldownMs - elapsed);
+}
+
+window.Storage = { getState, setState, updateState, settlePendingPacks, msUntilNextPack };
