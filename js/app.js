@@ -111,6 +111,9 @@ function renderHome() {
       <div class="pack-stock-label">${state.pendingPacks} / ${cfg.maxStock} packs en stock</div>
       <div id="pack-timer" class="muted small">${msLeft === null ? 'Stock plein' : 'Prochain pack dans ' + formatMs(msLeft)}</div>
       <button class="btn btn-primary btn-lg" data-action="open-free-pack" ${state.pendingPacks <= 0 ? 'disabled' : ''}>Ouvrir un pack</button>
+      <div class="dev-pack-row">
+        <button class="btn btn-xs btn-ghost" data-action="dev-test-pack">🧪 Pack de test (illimité, à retirer avant lancement réel)</button>
+      </div>
     </div>
     <div class="card">
       <h3>Dernières cartes obtenues</h3>
@@ -288,6 +291,14 @@ App.buyRarePack = () => {
   renderShop();
 };
 
+// Pack illimité pour tester sans attendre/dépenser de MemeCoins.
+// Ne touche ni au stock de packs ni aux pièces. À retirer avant un vrai lancement public.
+App.devTestPack = () => {
+  const { results, coinsEarned } = openPackWithWeights(standardWeights());
+  renderPackReveal(results, coinsEarned);
+  renderHome();
+};
+
 // ---------------------------------------------------------------
 // ANIMATION DE RÉVÉLATION DES CARTES
 // ---------------------------------------------------------------
@@ -329,18 +340,18 @@ function memeCardHtml(card, opts = {}) {
   const locked = !!opts.locked;
   const classes = ['meme-card', `rarity-${card.rarete}`, opts.compact ? 'meme-card-compact' : '', locked ? 'meme-card-locked' : '', opts.clickable ? 'clickable' : ''].filter(Boolean).join(' ');
   const bg = locked
-    ? `linear-gradient(160deg, ${cfg.couleur}14, ${cfg.couleurFonce}33)`
-    : `linear-gradient(160deg, ${cfg.couleur}3d, ${cfg.couleurFonce}d9)`;
+    ? `${cfg.couleur}10`
+    : `linear-gradient(165deg, ${cfg.couleur}24, ${cfg.couleur}3a)`;
   const attrs = opts.clickable ? `data-action="open-card" data-id="${card.id}"` : '';
   if (locked) {
-    return `<div class="${classes}" style="background:${bg};border-color:${cfg.couleur}40">
-      <div class="meme-card-badge" style="background:${cfg.couleur}80">${cfg.lettre}</div>
+    return `<div class="${classes}" style="background:${bg}">
+      <div class="meme-card-badge" style="background:${cfg.couleur}60">${cfg.lettre}</div>
       <div class="card-art-placeholder locked">?</div>
       <div class="meme-card-name muted">Carte non découverte</div>
     </div>`;
   }
   const stats = APP_DATA.getCardStats(card);
-  return `<div class="${classes}" style="background:${bg};border-color:${cfg.couleur}" ${attrs}>
+  return `<div class="${classes}" style="background:${bg}" ${attrs}>
     <div class="meme-card-badge" style="background:${cfg.couleur}">${cfg.lettre}</div>
     ${opts.isNew ? '<div class="meme-card-new">NOUVEAU</div>' : ''}
     ${opts.count ? `<div class="meme-card-count">×${opts.count}</div>` : ''}
@@ -417,6 +428,7 @@ App.openCard = (id) => {
       <div class="muted" style="text-align:center">${card.pays} · ${card.annee} · <span style="color:${cfg.couleur}">${cfg.label}</span> · possédée ×${count}</div>
       <p style="margin-top:14px"><strong>${escapeHtml(card.langue)} :</strong> « ${escapeHtml(card.texte)} »<br><span class="muted">(${escapeHtml(card.traduction)})</span></p>
       <p class="muted">${escapeHtml(card.description)}</p>
+      ${card.credit ? `<p class="muted small" style="text-align:center">${escapeHtml(card.credit)}, via Wikimedia Commons</p>` : ''}
     </div>
   `);
 };
@@ -465,6 +477,7 @@ document.addEventListener('click', (e) => {
     case 'open-free-pack': App.openFreePack(); break;
     case 'buy-instant-pack': App.buyInstantPack(); break;
     case 'buy-rare-pack': App.buyRarePack(); break;
+    case 'dev-test-pack': App.devTestPack(); break;
     case 'filter-rarity': App.filterRarity(target.dataset.filter); break;
     case 'open-card': App.openCard(target.dataset.id); break;
     case 'dismiss-install': App.dismissInstallBanner(); break;
