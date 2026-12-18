@@ -14,10 +14,10 @@
    ============================================================ */
 
 const RARITY_CONFIG = {
-  commun:     { label: 'Commun',     poids: 60, couleur: '#8a94ab', coinsDoublon: 5 },
-  rare:       { label: 'Rare',       poids: 25, couleur: '#4f8cff', coinsDoublon: 20 },
-  epique:     { label: 'Épique',     poids: 12, couleur: '#9b6bff', coinsDoublon: 75 },
-  legendaire: { label: 'Légendaire', poids: 3,  couleur: '#ffbe4f', coinsDoublon: 300 }
+  commun:     { label: 'Commun',     lettre: 'C', poids: 60, couleur: '#2ecfa1', couleurFonce: '#0f6b53', coinsDoublon: 5 },
+  rare:       { label: 'Rare',       lettre: 'R', poids: 25, couleur: '#4f8cff', couleurFonce: '#1e3a8a', coinsDoublon: 20 },
+  epique:     { label: 'Épique',     lettre: 'É', poids: 12, couleur: '#b06bff', couleurFonce: '#4c1d95', coinsDoublon: 75 },
+  legendaire: { label: 'Légendaire', lettre: 'L', poids: 3,  couleur: '#ffbe4f', couleurFonce: '#8a4a07', coinsDoublon: 300 }
 };
 const RARITY_ORDER = ['commun', 'rare', 'epique', 'legendaire'];
 
@@ -203,4 +203,16 @@ const CARDS = [
 function getCardById(id) { return CARDS.find(c => c.id === id); }
 function getCardsByRarity(rarete) { return CARDS.filter(c => c.rarete === rarete); }
 
-window.APP_DATA = { RARITY_CONFIG, RARITY_ORDER, PACK_CONFIG, CARDS, getCardById, getCardsByRarity };
+// Stats purement décoratives (pas de bataille jouable), dérivées de la
+// rareté + d'un hash déterministe de l'id pour varier d'une carte à l'autre.
+const STAT_RANGES = { commun: [20, 40], rare: [40, 60], epique: [60, 82], legendaire: [84, 99] };
+function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function getCardStats(card) {
+  const [lo, hi] = STAT_RANGES[card.rarete];
+  const h = hashStr(card.id);
+  const viralite = lo + (h % (hi - lo + 1));
+  const reconnaissance = lo + ((h >> 4) % (hi - lo + 1));
+  return { viralite, reconnaissance };
+}
+
+window.APP_DATA = { RARITY_CONFIG, RARITY_ORDER, PACK_CONFIG, CARDS, getCardById, getCardsByRarity, getCardStats };

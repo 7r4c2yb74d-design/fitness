@@ -97,6 +97,7 @@ function renderHome() {
   const msLeft = Storage.msUntilNextPack();
 
   setView(`
+    ${cardCarouselHtml()}
     <div class="hero-greeting">
       <h2>Ouvre tes packs 🎁</h2>
       <p class="muted">Un pack gratuit de ${cfg.cardsPerPack} cartes toutes les heures. Plus un meme est connu, plus sa carte est rare.</p>
@@ -321,20 +322,53 @@ function renderPackReveal(results, coinsEarned) {
   });
 }
 
-function cardFaceHtml(card, isNew) {
+// Rendu unifié d'une carte meme (pack reveal, collection, carrousel).
+// opts: { isNew, count, locked, clickable, compact }
+function memeCardHtml(card, opts = {}) {
   const cfg = APP_DATA.RARITY_CONFIG[card.rarete];
-  return `
-    <div class="meme-card rarity-${card.rarete}" style="border-color:${cfg.couleur}">
-      ${isNew ? '<div class="meme-card-new">NOUVEAU</div>' : ''}
-      <div class="meme-card-rarity" style="color:${cfg.couleur}">${cfg.label}</div>
-      <div class="meme-card-art">${card.imageUrl ? `<img src="${escapeHtml(card.imageUrl)}" alt="${escapeHtml(card.nom)}">` : placeholderArt(card)}</div>
-      <div class="meme-card-name">${escapeHtml(card.nom)}</div>
-      <div class="meme-card-flag">${card.pays} · ${card.annee}</div>
+  const locked = !!opts.locked;
+  const classes = ['meme-card', `rarity-${card.rarete}`, opts.compact ? 'meme-card-compact' : '', locked ? 'meme-card-locked' : '', opts.clickable ? 'clickable' : ''].filter(Boolean).join(' ');
+  const bg = locked
+    ? `linear-gradient(160deg, ${cfg.couleur}14, ${cfg.couleurFonce}33)`
+    : `linear-gradient(160deg, ${cfg.couleur}3d, ${cfg.couleurFonce}d9)`;
+  const attrs = opts.clickable ? `data-action="open-card" data-id="${card.id}"` : '';
+  if (locked) {
+    return `<div class="${classes}" style="background:${bg};border-color:${cfg.couleur}40">
+      <div class="meme-card-badge" style="background:${cfg.couleur}80">${cfg.lettre}</div>
+      <div class="card-art-placeholder locked">?</div>
+      <div class="meme-card-name muted">Carte non découverte</div>
     </div>`;
+  }
+  const stats = APP_DATA.getCardStats(card);
+  return `<div class="${classes}" style="background:${bg};border-color:${cfg.couleur}" ${attrs}>
+    <div class="meme-card-badge" style="background:${cfg.couleur}">${cfg.lettre}</div>
+    ${opts.isNew ? '<div class="meme-card-new">NOUVEAU</div>' : ''}
+    ${opts.count ? `<div class="meme-card-count">×${opts.count}</div>` : ''}
+    <div class="meme-card-art">${card.imageUrl ? `<img src="${escapeHtml(card.imageUrl)}" alt="${escapeHtml(card.nom)}">` : placeholderArt(card)}</div>
+    <div class="meme-card-name">${escapeHtml(card.nom)}</div>
+    <div class="meme-card-flag">${card.pays} · ${card.annee}</div>
+    <div class="meme-card-stats">
+      <span class="stat">🔥 ${stats.viralite}</span>
+      <span class="stat">👁️ ${stats.reconnaissance}</span>
+    </div>
+  </div>`;
 }
+function cardFaceHtml(card, isNew) { return memeCardHtml(card, { isNew }); }
 function placeholderArt(card) {
   const initials = card.nom.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
   return `<div class="card-art-placeholder" style="color:${APP_DATA.RARITY_CONFIG[card.rarete].couleur}">${initials}</div>`;
+}
+
+// Carrousel décoratif de cartes qui défile en continu sur l'accueil.
+function cardCarouselHtml() {
+  const sample = APP_DATA.CARDS.filter((_, i) => i % 3 === 0); // un aperçu varié, pas les 51
+  const doubled = [...sample, ...sample]; // doublé pour une boucle de défilement sans coupure
+  return `
+    <div class="card-carousel">
+      <div class="card-carousel-track">
+        ${doubled.map(card => memeCardHtml(card, { compact: true, clickable: false })).join('')}
+      </div>
+    </div>`;
 }
 
 // ---------------------------------------------------------------
@@ -362,21 +396,7 @@ function renderCollection() {
     <div class="collection-grid">
       ${cards.map(card => {
         const count = state.collection[card.id] || 0;
-        const cfg = APP_DATA.RARITY_CONFIG[card.rarete];
-        if (count === 0) {
-          return `<div class="meme-card meme-card-locked rarity-${card.rarete}" style="border-color:${cfg.couleur}33">
-            <div class="meme-card-rarity" style="color:${cfg.couleur}99">${cfg.label}</div>
-            <div class="card-art-placeholder locked">?</div>
-            <div class="meme-card-name muted">Carte non découverte</div>
-          </div>`;
-        }
-        return `<div class="meme-card rarity-${card.rarete} clickable" style="border-color:${cfg.couleur}" data-action="open-card" data-id="${card.id}">
-          <div class="meme-card-count">×${count}</div>
-          <div class="meme-card-rarity" style="color:${cfg.couleur}">${cfg.label}</div>
-          <div class="meme-card-art">${card.imageUrl ? `<img src="${escapeHtml(card.imageUrl)}" alt="${escapeHtml(card.nom)}">` : placeholderArt(card)}</div>
-          <div class="meme-card-name">${escapeHtml(card.nom)}</div>
-          <div class="meme-card-flag">${card.pays} · ${card.annee}</div>
-        </div>`;
+        return memeCardHtml(card, { locked: count === 0, count, clickable: count > 0 });
       }).join('')}
     </div>
   `);
@@ -455,8 +475,19 @@ document.addEventListener('click', (e) => {
 // ---------------------------------------------------------------
 // INITIALISATION
 // ---------------------------------------------------------------
+function renderFairyLights() {
+  const el = document.getElementById('fairy-lights');
+  if (!el) return;
+  const colors = ['#ff5a5f', '#ffd24c', '#4fd6a8', '#4f8cff', '#ff6bc1'];
+  const count = 30;
+  el.innerHTML = Array.from({ length: count }, (_, i) =>
+    `<span class="bulb" style="--bulb-color:${colors[i % colors.length]};animation-delay:${(i % 6) * 0.3}s"></span>`
+  ).join('');
+}
+
 function initApp() {
   Storage.settlePendingPacks();
+  renderFairyLights();
   goTo('home');
 }
 document.addEventListener('DOMContentLoaded', initApp);
